@@ -1,0 +1,12 @@
+{
+  "updated": "2026-12-10T00:00:00.000Z",
+  "support": {
+    "contact": "",
+    "extraPhones": [],
+    "instagram": "",
+    "facebook": ""
+  },
+  "message": "",
+  "revokedFormat": "sha256(licenseKey) hex, first 32 chars",
+  "revoked": []
+}
