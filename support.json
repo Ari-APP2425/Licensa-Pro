@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-10T10:55:25.564Z",
+  "updated": "2026-12-10T11:12:26.565Z",
   "support": {
     "contact": "+355674474801",
     "extraPhones": [],
@@ -10,6 +10,7 @@
   "revokedFormat": "sha256(licenseKey) hex, first 32 chars",
   "revoked": [
     "20f8aa35aae948147a8156b48c22aa47",
-    "882082dab7ef2f1777d6efd102dd28e1"
+    "882082dab7ef2f1777d6efd102dd28e1",
+    "6f2c9751a9498f79eff4b99dcebbeaab"
   ]
 }
