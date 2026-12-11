@@ -128,7 +128,7 @@
       <button class="primary" id="onSave">Ruaj</button>
       <span id="onStatus" class="muted" style="font-size:12px"></span>
     </div>
-    <p class="muted" style="font-size:12px;margin:6px 0 0">Ruhet vetëm në këtë shfletues dhe nuk përfshihet në kopjen rezervë. Online = sinjal brenda 20 minutave të fundit. Përditësohet çdo minutë.</p>
+    <p class="muted" style="font-size:12px;margin:6px 0 0">Ruhet vetëm në këtë shfletues dhe nuk përfshihet në kopjen rezervë. Online = sinjal brenda 5 minutave të fundit. Përditësohet çdo minutë.</p>
     <div class="row" style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line)">
       <b style="font-size:13px">☁️ Kopja në cloud</b>
       <button id="cloudPush">Ruaj në cloud tani</button>
@@ -634,7 +634,7 @@ $('importFile').onchange = async e => {
 const ONK = 'lic_online_v1';
 let on = {}; try { on = JSON.parse(localStorage.getItem(ONK) || '{}'); } catch (e) {}
 let seen = {}; const hcache = {};
-const ONLINE_MS = 20 * 60 * 1000;
+const ONLINE_MS = 5 * 60 * 1000;
 function agoText(ms) {
   const m = Math.floor(ms / 60000);
   if (m < 1) return 'tani'; if (m < 60) return m + ' min';
