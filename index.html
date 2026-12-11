@@ -129,6 +129,13 @@
       <span id="onStatus" class="muted" style="font-size:12px"></span>
     </div>
     <p class="muted" style="font-size:12px;margin:6px 0 0">Ruhet vetëm në këtë shfletues dhe nuk përfshihet në kopjen rezervë. Online = sinjal brenda 20 minutave të fundit. Përditësohet çdo minutë.</p>
+    <div class="row" style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line)">
+      <b style="font-size:13px">☁️ Kopja në cloud</b>
+      <button id="cloudPush">Ruaj në cloud tani</button>
+      <button id="cloudPull">Rikthe nga cloud</button>
+      <span id="cloudStatus" class="muted" style="font-size:12px"></span>
+    </div>
+    <p class="muted" style="font-size:12px;margin:6px 0 0">Licensat dhe çelësi privat ruhen automatikisht të koduara (AES) te Cloudflare sa herë që ndryshon diçka. Në shfletues ose pajisje të re: vendos Worker-in dhe ADMIN_TOKEN, kliko Ruaj, pastaj <b>Rikthe nga cloud</b>. <b>Ruaje ADMIN_TOKEN diku të sigurt</b> — pa të kopja nuk hapet.</p>
     </div>
     <div class="panel" data-p="apps">
       <p class="muted" style="margin:0 0 4px;font-size:12px">Shto, riemërto ose fshi aplikacione.</p>
@@ -346,7 +353,7 @@ let privKey = null;
 const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function toast(m) { const t = $('toast'); t.textContent = m; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 1800); }
-function save() { localStorage.setItem(STORE, JSON.stringify(state)); }
+function save() { localStorage.setItem(STORE, JSON.stringify(state)); if (typeof cloudSchedule === 'function') cloudSchedule(); }
 async function copy(t) { try { await navigator.clipboard.writeText(t); toast('U kopjua'); } catch (e) { prompt('Kopjo:', t); } }
 
 async function init() {
@@ -656,6 +663,72 @@ $('onSave').onclick = () => {
   try { localStorage.setItem(ONK, JSON.stringify(on)); } catch (e) {}
   render(); refreshOnline();
 };
+
+// --- Kopja e koduar në cloud (Cloudflare D1): licensat nuk humbasin nëse ndërron shfletuesin ---
+const cloudUi = m => { const e = $('cloudStatus'); if (e) e.textContent = m; };
+const toB64 = buf => { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); };
+const fromB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function cloudKey() {
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(on.token), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: new TextEncoder().encode('licensa-pro-cloud-v1'), iterations: 250000, hash: 'SHA-256' },
+    k, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+async function cloudEncrypt() {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const plain = new TextEncoder().encode(JSON.stringify({ ...state, gh: undefined, cloudTs: undefined }));
+  const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await cloudKey(), plain);
+  return JSON.stringify({ v: 1, iv: toB64(iv), ct: toB64(ct) });
+}
+async function cloudDecrypt(text) {
+  const o = JSON.parse(text);
+  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(o.iv) }, await cloudKey(), fromB64(o.ct));
+  return JSON.parse(new TextDecoder().decode(plain));
+}
+const cloudReq = (method, path, body) => fetch(on.url.replace(/\/+$/, '') + path, {
+  method, headers: { Authorization: 'Bearer ' + on.token, 'Content-Type': 'text/plain' }, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
+
+let cloudBusy = false, cloudTimer;
+function cloudSchedule() {   // thirret nga save(): ruan automatikisht pas 3 sekondash (vetëm nëse ka licensa)
+  if (!on.url || !on.token || !state || !state.issued || !state.issued.length) return;
+  clearTimeout(cloudTimer); cloudTimer = setTimeout(() => cloudPush(false), 3000);
+}
+async function cloudPush(manual) {
+  if (!on.url || !on.token) { if (manual) cloudUi('Vendos adresën e Worker-it dhe ADMIN_TOKEN më sipër, pastaj Ruaj.'); return; }
+  if (cloudBusy) return; cloudBusy = true;
+  try {
+    const data = await cloudEncrypt();
+    let r = await cloudReq('PUT', '/state', { data, since: state.cloudTs || 0 });
+    if (r.status === 409 && manual) {
+      const j = await r.json();
+      if (confirm('Në cloud ka një version tjetër (nga një shfletues tjetër ose më i ri). Ta zëvendësoj me këtë? Versioni i mëparshëm mbahet si rezervë.'))
+        r = await cloudReq('PUT', '/state', { data, since: j.ts });
+    }
+    if (r.status === 409) { cloudUi('⚠️ Cloud ka një version tjetër — nuk u mbishkrua. Kliko "Rikthe nga cloud" ose "Ruaj në cloud tani".'); return; }
+    if (r.status === 401) throw new Error('ADMIN_TOKEN i gabuar');
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    state.cloudTs = (await r.json()).ts;
+    localStorage.setItem(STORE, JSON.stringify(state));
+    cloudUi('☁️ U ruajt ' + new Date().toLocaleTimeString('sq-AL'));
+  } catch (e) { cloudUi('Gabim cloud: ' + e.message); } finally { cloudBusy = false; }
+}
+async function cloudPull() {
+  if (!on.url || !on.token) return cloudUi('Vendos adresën e Worker-it dhe ADMIN_TOKEN më sipër, pastaj Ruaj.');
+  try {
+    const r = await cloudReq('GET', '/state');
+    if (r.status === 401) throw new Error('ADMIN_TOKEN i gabuar');
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json();
+    if (!j.data) return cloudUi('Në cloud nuk ka ende kopje.');
+    let s; try { s = await cloudDecrypt(j.data); } catch (e) { throw new Error('nuk hapet — ADMIN_TOKEN është ndryshe nga ai me të cilin u ruajt'); }
+    if (!s.priv || !s.pub || !Array.isArray(s.issued)) throw new Error('kopje e dëmtuar');
+    if (!confirm('Rikthen ' + s.issued.length + ' licensa nga cloud dhe zëvendëson çelësat dhe listën aktuale. Të vazhdoj?')) return;
+    s.gh = state.gh; s.cloudTs = j.ts; state = s;
+    localStorage.setItem(STORE, JSON.stringify(state)); await init();
+    cloudUi('U rikthyen ' + s.issued.length + ' licensa nga cloud'); toast('U rikthye nga cloud');
+  } catch (e) { cloudUi('Gabim cloud: ' + e.message); }
+}
+$('cloudPush').onclick = () => cloudPush(true);
+$('cloudPull').onclick = cloudPull;
 
 // --- Kyçja me PIN ---
 const PINK = 'lic_pin_v1', FAILK = 'lic_pin_fail_v1', IDLE_MS = 5 * 60 * 1000, ITER = 250000;
