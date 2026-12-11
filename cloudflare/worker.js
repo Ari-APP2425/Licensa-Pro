@@ -694,6 +694,7 @@ function cloudSchedule() {   // thirret nga save(): ruan automatikisht pas 3 sek
 }
 async function cloudPush(manual) {
   if (!on.url || !on.token) { if (manual) cloudUi('Vendos adresën e Worker-it dhe ADMIN_TOKEN më sipër, pastaj Ruaj.'); return; }
+  if (state.issued.length === 0 && !confirm('KUJDES: kjo faqe nuk ka asnjë licensë. Ruajtja do ta zëvendësojë kopjen në cloud me një kopje BOSHE. Të vazhdoj?')) return;
   if (cloudBusy) return; cloudBusy = true;
   try {
     const data = await cloudEncrypt();
