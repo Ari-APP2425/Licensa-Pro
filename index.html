@@ -665,11 +665,15 @@ async function pinHash(pin, saltHex) {
   const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveBits']);
   return hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', salt, iterations: ITER, hash: 'SHA-256' }, k, 256));
 }
+const SESK = 'lic_sess_v1'; // sesioni mbetet pas refresh-it (vetëm në këtë skedë, fshihet kur mbyllet)
 function startApp() {
   $('lock').style.display = 'none'; $('lockBtn').style.display = '';
-  let t; const reset = () => { clearTimeout(t); t = setTimeout(() => location.reload(), IDLE_MS); };
+  const touch = () => { try { sessionStorage.setItem(SESK, String(Date.now())); } catch (e) {} };
+  const lockNow = () => { try { sessionStorage.removeItem(SESK); } catch (e) {} location.reload(); };
+  touch();
+  let t, last = 0; const reset = () => { clearTimeout(t); t = setTimeout(lockNow, IDLE_MS); const n = Date.now(); if (n - last > 5000) { last = n; touch(); } };
   ['click', 'keydown', 'touchstart', 'mousemove'].forEach(e => addEventListener(e, reset, { passive: true })); reset();
-  $('lockBtn').onclick = () => location.reload();
+  $('lockBtn').onclick = lockNow;
   init().then(() => { refreshOnline(); setInterval(refreshOnline, 60000); });
 }
 (function lockScreen() {
@@ -698,6 +702,8 @@ function startApp() {
   $('pinGo').onclick = go;
   ['pin1', 'pin2'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') go(); }));
   $('pin1').focus();
+  // Pas refresh-it: nëse sesioni është i freskët (< IDLE_MS pa aktivitet), hyn pa PIN
+  try { const ts = +sessionStorage.getItem(SESK); if (pinData && ts && Date.now() - ts < IDLE_MS) startApp(); } catch (e) {}
 })();
 
 // --- Butoni "shfaq/fshih" për fushat me fjalëkalim ---
