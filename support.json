@@ -1,11 +1,10 @@
 {
-  "updated": "2026-12-11T09:11:36.714Z",
+  "updated": "2026-12-11T09:12:02.612Z",
   "support": {
     "contact": "",
     "extraPhones": [],
     "instagram": "",
-    "facebook": "",
-    "telegram": "https://t.me/arisheqi1@gmail.com"
+    "facebook": ""
   },
   "message": "",
   "revokedFormat": "sha256(licenseKey) hex, first 32 chars",
