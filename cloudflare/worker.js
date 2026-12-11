@@ -4,8 +4,7 @@ const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, header
 
 const isAdmin = (req, env) => !!env.ADMIN_TOKEN && req.headers.get('Authorization') === 'Bearer ' + env.ADMIN_TOKEN;
 
-export default {
-  async fetch(req, env) {
+async function handle(req, env) {
     const u = new URL(req.url);
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
 
@@ -46,5 +45,12 @@ export default {
       }
     }
     return json({ error: 'not found' }, 404);
+}
+
+// Çdo gabim kthehet si JSON me CORS (që shfletuesi të shohë shkakun, jo vetëm "Failed to fetch")
+export default {
+  async fetch(req, env) {
+    try { return await handle(req, env); }
+    catch (e) { return json({ error: String((e && e.message) || e) }, 500); }
   }
 };
